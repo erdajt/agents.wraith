@@ -1,9 +1,11 @@
 local M = {}
 
 local reporting = table.concat({
-	"you get a receipt now and its report as a notification when it ends; do not wait, poll or predict its result.",
+	"you get a receipt now and its report as a notification when it ends; do not wait for it or predict its result.",
 	"the user does not see the report, so relay what matters.",
-	"continue it with send_message and the conversation id from its report; stop it with task_stop and the job id.",
+	"reach it by the job id in the receipt or the conversation id in its report:",
+	"send_message continues or redirects it, task_stop ends it,",
+	"and task_output or task_search read the steps it has taken so far when a decision depends on them.",
 }, " ")
 
 local agent_description = table.concat({
@@ -25,6 +27,7 @@ local fork_description = table.concat({
 local message_description = table.concat({
 	"send a further prompt to an agent or fork you started, with its conversation intact.",
 	"a resting one resumes and reports again as a notification; a working one takes the message with its next step.",
+	"set interrupt to end what a working one is doing and give it this message instead.",
 }, " ")
 
 local agent_notice = table.concat({
@@ -41,12 +44,14 @@ local fork_notice = table.concat({
 	"end with a report for the conversation that forked you: what you found or did, with the evidence it needs.",
 }, " ")
 
+-- label makes a description fit the one printable line the host shows on approvals.
 local function label(value)
 	local text = tostring(value or ""):gsub("%c", " "):gsub("^%s+", ""):gsub("%s+$", "")
 
 	return text ~= "" and text or nil
 end
 
+-- list offers the conversations this one started and opens the chosen one.
 local function list(ctx)
 	wraith.sessions.list({ session = ctx.session.id, limit = 100 }, function(result)
 		if not result.data.ok then
@@ -77,6 +82,7 @@ local function list(ctx)
 	end)
 end
 
+-- start returns a tool callback that runs a conversation for the call, empty or as a copy of the caller.
 local function start(notice, fork)
 	return function(ctx)
 		local arguments = ctx.data.arguments
@@ -89,6 +95,7 @@ local function start(notice, fork)
 	end
 end
 
+-- task is the argument schema agent and fork share.
 local function task(prompt)
 	return {
 		type = "object",
@@ -101,6 +108,7 @@ local function task(prompt)
 	}
 end
 
+-- setup registers the three model tools and the listing command.
 function M.setup()
 	assert(wraith.capabilities.conversations, "agents needs a wraith that can run conversations beside the screen")
 
@@ -127,9 +135,13 @@ function M.setup()
 				to = {
 					type = "string",
 					pattern = "^[a-f0-9]{24}$",
-					description = "conversation id from the report",
+					description = "its conversation id, or the job id from its receipt while it works",
 				},
 				message = { type = "string" },
+				interrupt = {
+					type = "boolean",
+					description = "end what a working one is doing and give it this message at once",
+				},
 			},
 			required = { "to", "message" },
 			additionalProperties = false,
@@ -139,6 +151,7 @@ function M.setup()
 			wraith.conversations.run(ctx.invocation.id, {
 				prompt = tostring(arguments.message),
 				resume = tostring(arguments.to),
+				interrupt = arguments.interrupt == true or nil,
 			})
 		end,
 	})
