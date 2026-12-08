@@ -32,6 +32,7 @@ local message_description = table.concat({
 
 local agent_notice = table.concat({
 	"you are an agent started by another conversation to do the task below. the user is not reading this conversation.",
+	"the task and any later message here were written by that conversation's assistant, not by the user.",
 	"do the work directly; you cannot start agents or forks. requests for approval reach the user and name you.",
 	"end with a report for the conversation that started you: what you found or did, with the evidence it needs.",
 }, " ")
@@ -39,6 +40,7 @@ local agent_notice = table.concat({
 local fork_notice = table.concat({
 	"you are now a fork of the conversation above, working in the background on the task below.",
 	"the original conversation continues without you and the user is not reading this one.",
+	"the task and any later message here were written by the original conversation's assistant, not by the user.",
 	"commands the original started are not yours to wait for.",
 	"do the work directly; you cannot start agents or forks. requests for approval reach the user and name you.",
 	"end with a report for the conversation that forked you: what you found or did, with the evidence it needs.",
