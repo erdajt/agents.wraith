@@ -3,9 +3,10 @@ local M = {}
 local reporting = table.concat({
 	"you get a receipt now and its report as a notification when it ends; do not wait for it or predict its result.",
 	"the user does not see the report, so relay what matters.",
-	"reach it by the job id in the receipt or the conversation id in its report:",
-	"send_message continues or redirects it, task_stop ends it,",
-	"and task_output or task_search read the steps it has taken so far when a decision depends on them.",
+	"its name is the description you give it, and the receipt and the report say it.",
+	"send_message to that name continues or redirects it;",
+	"task_stop with the job id from the receipt ends it,",
+	"and task_output or task_search with that id read the steps it has taken so far when a decision depends on them.",
 }, " ")
 
 local agent_description = table.concat({
@@ -127,7 +128,11 @@ local function task(prompt)
 	return {
 		type = "object",
 		properties = {
-			description = { type = "string", maxLength = 40, description = "three to five words naming the task" },
+			description = {
+				type = "string",
+				maxLength = 40,
+				description = "three to five words naming the task; it becomes the name you and the user call it by",
+			},
 			prompt = { type = "string", description = prompt },
 		},
 		required = { "description", "prompt" },
@@ -167,8 +172,9 @@ function M.setup()
 			properties = {
 				to = {
 					type = "string",
-					pattern = "^[a-f0-9]{24}$",
-					description = "its conversation id, or the job id from its receipt while it works",
+					minLength = 1,
+					maxLength = 64,
+					description = "its name, as the receipt and the report give it",
 				},
 				message = { type = "string" },
 				interrupt = {
