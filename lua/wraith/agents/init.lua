@@ -112,9 +112,13 @@ end
 function M.setup()
 	assert(wraith.capabilities.conversations, "agents needs a wraith that can run conversations beside the screen")
 
+	-- starting or steering an agent is not a decision to approve: every command it asks for still is.
+	local unasked = wraith.capabilities.tool_approval_none and "none" or nil
+
 	wraith.tools.register("agent", {
 		description = agent_description,
 		background = true,
+		approval = unasked,
 		parameters = task("the task, complete enough to act on alone"),
 		run = start(agent_notice, false),
 	})
@@ -122,6 +126,7 @@ function M.setup()
 	wraith.tools.register("fork", {
 		description = fork_description,
 		background = true,
+		approval = unasked,
 		parameters = task("what the fork should do"),
 		run = start(fork_notice, true),
 	})
@@ -129,6 +134,7 @@ function M.setup()
 	wraith.tools.register("send_message", {
 		description = message_description,
 		background = true,
+		approval = unasked,
 		parameters = {
 			type = "object",
 			properties = {

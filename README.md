@@ -10,7 +10,7 @@ background agents and forks for wraith. the model hands a task to another conver
 
 `/agents` lists the conversations the current one started; Enter opens the selected one.
 
-each call is a background job whose output tells the steps the agent takes. the model gets a receipt at once and the report with the job's completion notice, and reads the steps of a working one with `task_output` or `task_search`. stop one from `/jobs` or with the model's `task_stop`. the model names an agent by the job id in its receipt or the conversation id in its report. an agent or fork uses the workspace's provider, model, private values and approval rules; its approval requests open over the current view, named with the task. neither can start agents or forks of its own.
+starting or steering an agent opens no approval dialog; every command an agent asks for still does, named with the agent's description. each call is a background job whose output tells the steps the agent takes. the model gets a receipt at once and the report with the job's completion notice, and reads the steps of a working one with `task_output` or `task_search`. stop one from `/jobs` or with the model's `task_stop`. the model names an agent by the job id in its receipt or the conversation id in its report. an agent or fork uses the workspace's provider, model, private values and approval rules; its approval requests open over the current view, named with the task. neither can start agents or forks of its own.
 
 ## install
 
