@@ -55,14 +55,21 @@ end
 
 -- list offers the conversations this one started and opens the chosen one.
 local function list(ctx)
-	wraith.sessions.list({ session = ctx.session.id, limit = 100 }, function(result)
-		if not result.data.ok then
-			wraith.notify("agents: " .. result.data.error.message)
+	local found = {}
+
+	local function offer()
+		if #found == 0 then
+			wraith.notify("this conversation has started no agents")
 			return
 		end
 
+		-- the one that changed last comes first.
+		table.sort(found, function(a, b)
+			return a.updated > b.updated
+		end)
+
 		local items = {}
-		for _, agent in ipairs(result.data.result.page.items) do
+		for _, agent in ipairs(found) do
 			local name = agent.label ~= "" and agent.label or agent.title
 			items[#items + 1] = {
 				id = agent.id,
@@ -71,17 +78,35 @@ local function list(ctx)
 			}
 		end
 
-		if #items == 0 then
-			wraith.notify("this conversation has started no agents")
-			return
-		end
-
 		wraith.ui.select(items, { title = "agents · enter opens the conversation" }, function(choice)
 			if not choice.data.cancelled then
 				wraith.commands.run("resume", { argument = choice.data.item_id })
 			end
 		end)
-	end)
+	end
+
+	-- a page looks at only a few saved conversations, so an empty one says nothing until the scan is complete.
+	local function read(cursor)
+		wraith.sessions.list({ session = ctx.session.id, limit = 100, cursor = cursor }, function(result)
+			if not result.data.ok then
+				wraith.notify("agents: " .. result.data.error.message)
+				return
+			end
+
+			local page = result.data.result.page
+			for _, agent in ipairs(page.items) do
+				found[#found + 1] = agent
+			end
+
+			if page.complete or page.next == "" then
+				offer()
+			else
+				read(page.next)
+			end
+		end)
+	end
+
+	read(nil)
 end
 
 -- start returns a tool callback that runs a conversation for the call, empty or as a copy of the caller.
