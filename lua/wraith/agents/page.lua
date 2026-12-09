@@ -138,21 +138,24 @@ function M.new(options)
 		lines[#lines + 1] = summary
 		paint(#lines - 1, 0, runes(summary), { foreground = "muted" })
 
-		local hints, column = "", 0
-		for _, action in ipairs({ "open", "stop", "refresh", "close" }) do
-			local key = keys[action]
-			if key then
-				local label = key .. " " .. action .. "  "
-				paint(
-					#lines,
-					column,
-					column + runes(key),
-					{ foreground = action == "close" and "hint_quit" or "accent" }
-				)
-				hints, column = hints .. label, column + runes(label)
+		-- with the user's tips off the page names no key.
+		if status.tips ~= false then
+			local hints, column = "", 0
+			for _, action in ipairs({ "open", "stop", "refresh", "close" }) do
+				local key = keys[action]
+				if key then
+					local label = key .. " " .. action .. "  "
+					paint(
+						#lines,
+						column,
+						column + runes(key),
+						{ foreground = action == "close" and "hint_quit" or "accent" }
+					)
+					hints, column = hints .. label, column + runes(label)
+				end
 			end
+			lines[#lines + 1] = (hints:gsub("%s+$", ""))
 		end
-		lines[#lines + 1] = (hints:gsub("%s+$", ""))
 
 		wraith.buffers.set_lines(buffer, 0, -1, lines)
 		wraith.buffers.set_spans(buffer, spans)
