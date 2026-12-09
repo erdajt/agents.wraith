@@ -86,7 +86,6 @@ function M.new(options)
 			if a ~= b then
 				return a < b
 			end
-			-- the one started last is the one most likely looked for.
 			return left.index > right.index
 		end)
 
@@ -242,8 +241,8 @@ function M.new(options)
 		end
 		window = wraith.windows.open(buffer, place)
 		if not timer then
+			-- a page closed by the user or by a shell that opened over it stops counting.
 			timer = wraith.timer.start(1000, function(tick)
-				-- a page closed by the user or by a shell that opened over it stops counting.
 				if not shown() then
 					window = nil
 					rest()
