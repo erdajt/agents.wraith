@@ -144,7 +144,7 @@ function M.new(options)
 		paint(#lines - 1, 0, runes(summary), { foreground = "muted" })
 
 		if hints == true or hints == "tips" and status.tips ~= false then
-			local hints, column = "", 0
+			local row, column = "", 0
 			for _, action in ipairs({ "open", "stop", "refresh", "close" }) do
 				local key = keys[action]
 				if key then
@@ -155,10 +155,10 @@ function M.new(options)
 						column + runes(key),
 						{ foreground = action == "close" and "hint_quit" or "accent" }
 					)
-					hints, column = hints .. label, column + runes(label)
+					row, column = row .. label, column + runes(label)
 				end
 			end
-			lines[#lines + 1] = (hints:gsub("%s+$", ""))
+			lines[#lines + 1] = (row:gsub("%s+$", ""))
 		end
 
 		wraith.buffers.set_lines(buffer, 0, -1, lines)
