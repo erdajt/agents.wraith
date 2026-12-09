@@ -28,7 +28,12 @@ require("shroud").setup({
 		"erdajt/agents.wraith",
 		opts = {
 			key = "<A-a>", -- false for no key
-			page = { width = 76, height = 18, keys = { open = "<CR>", stop = "x", refresh = "r", close = "q" } },
+			page = {
+				width = 76,
+				height = 18,
+				keys = { open = "<CR>", stop = "x", refresh = "r", close = "q" },
+				hints = true, -- the row that names the keys; false for none, "tips" to follow wraith's tips setting
+			},
 		},
 	},
 })

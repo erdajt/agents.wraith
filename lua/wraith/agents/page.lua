@@ -19,8 +19,13 @@ end
 function M.new(options)
 	options = options or {}
 	for key in pairs(options) do
-		assert(key == "keys" or key == "width" or key == "height", "unknown agents page option: " .. tostring(key))
+		assert(
+			key == "keys" or key == "width" or key == "height" or key == "hints",
+			"unknown agents page option: " .. tostring(key)
+		)
 	end
+	local hints = options.hints == nil or options.hints
+	assert(hints == true or hints == false or hints == "tips", 'agents page hints is true, false or "tips"')
 
 	local keys = { open = "<CR>", stop = "x", refresh = "r", close = "q" }
 	assert(options.keys == nil or type(options.keys) == "table", "agents page keys must be a table")
@@ -138,8 +143,7 @@ function M.new(options)
 		lines[#lines + 1] = summary
 		paint(#lines - 1, 0, runes(summary), { foreground = "muted" })
 
-		-- with the user's tips off the page names no key.
-		if status.tips ~= false then
+		if hints == true or hints == "tips" and status.tips ~= false then
 			local hints, column = "", 0
 			for _, action in ipairs({ "open", "stop", "refresh", "close" }) do
 				local key = keys[action]
