@@ -140,9 +140,17 @@ local function task(prompt)
 	}
 end
 
--- setup registers the three model tools and the listing command.
-function M.setup()
+-- setup registers the three model tools, the page of agents and the key that opens it.
+-- options: key = "<A-a>" opens and closes the page from the prompt and the conversation (false for none),
+-- and page = { width, height, keys = { open, stop, refresh, close } } shapes the page itself.
+function M.setup(options)
 	assert(wraith.capabilities.conversations, "agents needs a wraith that can run conversations beside the screen")
+	options = options or {}
+	for name in pairs(options) do
+		assert(name == "key" or name == "page", "unknown agents option: " .. tostring(name))
+	end
+	local key = options.key == nil and "<A-a>" or options.key
+	assert(key == false or type(key) == "string" and #key > 0 and #key <= 128, "agents key is a key sequence or false")
 
 	-- starting or steering an agent is not a decision to approve: every command it asks for still is.
 	local unasked = wraith.capabilities.tool_approval_none and "none" or nil
@@ -195,7 +203,19 @@ function M.setup()
 		end,
 	})
 
-	wraith.commands.create("agents", list, "list the agents and forks this conversation started")
+	-- an older wraith does not report what its agents are doing, so it keeps the plain list.
+	if not (wraith.capabilities.status and wraith.capabilities.conversation_stop and wraith.capabilities.windows) then
+		wraith.commands.create("agents", list, "list the agents and forks this conversation started")
+		return
+	end
+
+	local page = require("wraith.agents.page").new(options.page)
+	wraith.commands.create("agents", page.toggle, "open the page of agents: see them, go into one, stop one")
+	if key then
+		for _, mode in ipairs({ "prompt.insert", "prompt.normal", "chat.normal", "buffer.normal" }) do
+			wraith.keymap.set(mode, key, page.toggle, "open or close the page of agents")
+		end
+	end
 end
 
 return M
