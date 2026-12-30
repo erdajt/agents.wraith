@@ -1,4 +1,5 @@
 local crew = require("wraith.agents.crew")
+local spoken = require("wraith.agents.keys").spoken
 local report = require("wraith.agents.report")
 
 local M = {}
@@ -151,7 +152,7 @@ function M.new(options)
 		if hints == true or hints == "tips" and status.tips ~= false then
 			local row, column = "", 0
 			for _, action in ipairs({ "open", "stop", "refresh", "close" }) do
-				local key = keys[action]
+				local key = keys[action] and spoken(keys[action])
 				if key then
 					local label = key .. " " .. action .. "  "
 					paint(
