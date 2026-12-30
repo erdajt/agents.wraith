@@ -193,8 +193,8 @@ function M.setup(options)
 			report.rested(ends)
 		end)
 	end)
-	wraith.events.on("session_changed", function(ctx)
-		wraith.schedule(function()
+	wraith.events.on("session_changed", function()
+		wraith.schedule(function(ctx)
 			if crew.root == ctx.status.conversation then
 				publish(ctx.status)
 			end
