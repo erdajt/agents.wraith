@@ -1,3 +1,6 @@
+local crew = require("wraith.agents.crew")
+local report = require("wraith.agents.report")
+
 local M = {}
 
 local marks = {
@@ -47,7 +50,7 @@ function M.new(options)
 	assert(type(width) == "number" and width >= 40 and width <= 200, "agents page width is 40 to 200")
 	assert(type(height) == "number" and height >= 8 and height <= 60, "agents page height is 8 to 60")
 
-	local buffer, window, timer
+	local buffer, window
 	local at, api = {}, {}
 
 	-- selected returns what the row under the cursor stands for.
@@ -70,16 +73,18 @@ function M.new(options)
 		return window ~= nil and pcall(wraith.windows.get, window)
 	end
 
-	-- draw writes the agents as the host reports them now.
+	-- draw writes the agents as they are now.
 	local function draw(status)
 		if not buffer or not pcall(wraith.buffers.get, buffer) then
 			buffer, window = nil, nil
 			return
 		end
 
-		local agents = {}
-		for index, agent in ipairs(status.agents or {}) do
+		local agents, working, asking = {}, 0, 0
+		for index, agent in ipairs(crew.list(status.session)) do
 			agents[#agents + 1] = { agent = agent, index = index }
+			working = working + (agent.state == "working" and 1 or 0)
+			asking = asking + (agent.state == "asks you" and 1 or 0)
 		end
 		table.sort(agents, function(left, right)
 			local a, b = rank[left.agent.state] or 3, rank[right.agent.state] or 3
@@ -108,7 +113,7 @@ function M.new(options)
 			local agent = entry.agent
 			local mark = marks[agent.state] or marks["at rest"]
 			local said = agent.state
-			if agent.state == "working" and type(agent.phase) == "string" and agent.phase ~= "" then
+			if agent.state == "working" and agent.phase ~= "" then
 				said = said .. " · " .. agent.phase
 			end
 			if agent.on_screen then
@@ -126,18 +131,19 @@ function M.new(options)
 			paint(0, 0, runes(lines[1]), { foreground = "muted" })
 		end
 
-		lines[#lines + 1] = "⌂ your conversation" .. ((status.agent or "") == "" and " · on screen" or "")
-		at[#lines] = { home = status.conversation, away = (status.agent or "") ~= "" }
+		local away = status.session ~= status.conversation
+		lines[#lines + 1] = "⌂ your conversation" .. (away and "" or " · on screen")
+		at[#lines] = { home = status.conversation, away = away }
 		paint(#lines - 1, 0, 1, { foreground = "second" })
 
 		lines[#lines + 1] = ""
 		local count = #agents == 1 and "1 agent" or #agents .. " agents"
 		local summary = count
-		if (status.agents_working or 0) > 0 then
-			summary = summary .. " · " .. status.agents_working .. " working"
+		if working > 0 then
+			summary = summary .. " · " .. working .. " working"
 		end
-		if (status.agents_asking or 0) > 0 then
-			summary = summary .. " · " .. status.agents_asking .. " waiting for you"
+		if asking > 0 then
+			summary = summary .. " · " .. asking .. " waiting for you"
 		end
 		lines[#lines + 1] = summary
 		paint(#lines - 1, 0, runes(summary), { foreground = "muted" })
@@ -164,20 +170,11 @@ function M.new(options)
 		wraith.buffers.set_spans(buffer, spans)
 	end
 
-	local function rest()
-		if timer then
-			pcall(wraith.resource.cancel, timer)
-			pcall(wraith.resource.release, timer)
-			timer = nil
-		end
-	end
-
 	function api.close()
 		if shown() then
 			wraith.windows.close(window)
 		end
 		window = nil
-		rest()
 	end
 
 	local function bind()
@@ -204,7 +201,13 @@ function M.new(options)
 				elseif row.state == "at rest" then
 					wraith.notify(row.name .. " is at rest")
 				else
-					wraith.conversations.stop(row.id)
+					report.stopping(row.id, "user")
+					wraith.conversations.stop(
+						{ session = row.id },
+						crew.answered(function(_, problem)
+							wraith.notify(problem and problem.message or "stopping " .. row.name)
+						end)
+					)
 				end
 			end,
 			refresh = function(ctx)
@@ -221,8 +224,15 @@ function M.new(options)
 		end
 	end
 
-	-- open shows the page in the middle of the screen and keeps it current while it is there.
-	function api.open(ctx)
+	-- changed draws the page anew while it is open.
+	function api.changed(status)
+		if window then
+			draw(status)
+		end
+	end
+
+	-- open shows the page in the middle of the screen.
+	local function open(ctx)
 		if buffer and not pcall(wraith.buffers.get, buffer) then
 			buffer, window = nil, nil
 		end
@@ -235,24 +245,14 @@ function M.new(options)
 			wraith.windows.focus(window)
 			return
 		end
-		local place = { position = "right", focus = true, title = "agents" }
-		if wraith.capabilities.window_center then
-			place.kind, place.position, place.width, place.height = "float", "center", width, height
-		end
-		window = wraith.windows.open(buffer, place)
-		if not timer then
-			-- a page closed by the user or by a shell that opened over it stops counting.
-			timer = wraith.timer.start(1000, function(tick)
-				if not shown() then
-					window = nil
-					rest()
-					return
-				end
-				if tick.status then
-					draw(tick.status)
-				end
-			end, { repeat_ms = 1000 })
-		end
+		window = wraith.windows.open(buffer, {
+			kind = "float",
+			position = "center",
+			width = width,
+			height = height,
+			focus = true,
+			title = "agents",
+		})
 	end
 
 	-- toggle opens the page, or closes it when it is the one open.
@@ -260,7 +260,13 @@ function M.new(options)
 		if shown() then
 			api.close()
 		else
-			api.open(ctx)
+			crew.of(ctx.status.conversation, function(problem)
+				if problem then
+					wraith.notify("agents: " .. problem.message)
+				else
+					open(ctx)
+				end
+			end)
 		end
 	end
 

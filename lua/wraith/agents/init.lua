@@ -1,217 +1,247 @@
+local crew = require("wraith.agents.crew")
+local keys = require("wraith.agents.keys")
+local report = require("wraith.agents.report")
+
 local M = {}
 
-local reporting = table.concat({
-	"you get a receipt now and its report as a notification when it ends; do not wait for it or predict its result.",
-	"the user does not see the report, so relay what matters.",
-	"its name is the description you give it, and the receipt and the report say it.",
-	"send_message to that name continues or redirects it;",
-	"task_stop with the job id from the receipt ends it,",
-	"and task_output or task_search with that id read the steps it has taken so far when a decision depends on them.",
+-- settings are the keys the user may change in config.yaml and /settings.packages, in the order they are given out; empty
+-- for none.
+local settings = {
+	{ "key", "alt+a", "opens and closes the page of agents" },
+	{ "next_key", "alt+l", "goes to the next of your conversation and its agents" },
+	{ "previous_key", "alt+h", "goes to the one before" },
+}
+
+local chat = { "chat.normal", "chat.visual" }
+local page_modes = { "prompt.insert", "prompt.normal", "chat.normal", "buffer.normal" }
+local everywhere = { "prompt.insert", "prompt.normal", "prompt.visual", "chat.normal", "chat.visual", "buffer.insert" }
+
+local speaks = table.concat({
+	"the user has opened this conversation and is reading it. from here on a message may be written by the user",
+	"themselves: answer them directly, and still end with a report when you were given a task.",
 }, " ")
 
-local agent_description = table.concat({
-	"start an agent: another conversation that works on a task in the background while you carry on.",
-	"it starts empty and knows only what you put in the prompt, so you choose its context:",
-	"state the goal, what you already ruled out, where to look and what to report back.",
-	reporting,
-	"use it for independent work you can run in parallel or that would fill this conversation with detail you do not need.",
-	"do the work yourself when it is a few steps or a lookup whose target you already know.",
-}, " ")
-
-local fork_description = table.concat({
-	"fork this conversation: a copy of it, with everything said so far, works on a task in the background while you carry on.",
-	"the prompt can be a short directive because the fork already knows what you know.",
-	reporting,
-	"use it when the task needs the context of this conversation; use agent when a written brief is enough.",
-}, " ")
-
-local message_description = table.concat({
-	"send a further prompt to an agent or fork you started, with its conversation intact.",
-	"a resting one resumes and reports again as a notification; a working one takes the message with its next step.",
-	"set interrupt to end what a working one is doing and give it this message instead.",
-}, " ")
-
-local agent_notice = table.concat({
-	"you are an agent started by another conversation to do the task below. the user is not reading this conversation.",
-	"the task and any later message here were written by that conversation's assistant, not by the user.",
-	"do the work directly; you cannot start agents or forks. requests for approval reach the user and name you.",
-	"end with a report for the conversation that started you: what you found or did, with the evidence it needs.",
-}, " ")
-
-local fork_notice = table.concat({
-	"you are now a fork of the conversation above, working in the background on the task below.",
-	"the original conversation continues without you and the user is not reading this one.",
-	"the task and any later message here were written by the original conversation's assistant, not by the user.",
-	"commands the original started are not yours to wait for.",
-	"do the work directly; you cannot start agents or forks. requests for approval reach the user and name you.",
-	"end with a report for the conversation that forked you: what you found or did, with the evidence it needs.",
-}, " ")
-
--- label makes a description fit the one printable line the host shows on approvals.
-local function label(value)
-	local text = tostring(value or ""):gsub("%c", " "):gsub("^%s+", ""):gsub("%s+$", "")
-
-	return text ~= "" and text or nil
+-- usable writes a key as a mapping names it, false for none, and says what is wrong with one that is no key.
+local function usable(name, value)
+	if value == "" then
+		return false
+	end
+	local mapping = keys.notation(value)
+	if not pcall(wraith.keymap.validate, "buffer.normal", mapping) then
+		return nil, ("packages.agents.%s is a key such as alt+a, and not %s"):format(name, value)
+	end
+	return mapping
 end
 
--- list offers the conversations this one started and opens the chosen one.
-local function list(ctx)
-	local found = {}
-
-	local function offer()
-		if #found == 0 then
-			wraith.notify("this conversation has started no agents")
-			return
+-- define makes the keys settings, with what setup was given for them.
+local function define(options)
+	for name in pairs(options) do
+		local known = name == "page"
+		for _, setting in ipairs(settings) do
+			known = known or setting[1] == name
 		end
-
-		-- the one that changed last comes first.
-		table.sort(found, function(a, b)
-			return a.updated > b.updated
-		end)
-
-		local items = {}
-		for _, agent in ipairs(found) do
-			local name = agent.label ~= "" and agent.label or agent.title
-			items[#items + 1] = {
-				id = agent.id,
-				label = name,
-				detail = agent.message_count .. " messages · " .. agent.updated .. " · " .. agent.id,
-			}
+		assert(known, "unknown agents option: " .. tostring(name))
+	end
+	for _, setting in ipairs(settings) do
+		local name, usual, about = setting[1], setting[2], setting[3]
+		local value = options[name]
+		assert(
+			value == nil or value == false or type(value) == "string" and #value > 0 and #value <= 128,
+			"agents " .. name .. " is a key or false"
+		)
+		local given = value
+		if value == false then
+			given = ""
 		end
-
-		wraith.ui.select(items, { title = "agents · enter opens the conversation" }, function(choice)
-			if not choice.data.cancelled then
-				wraith.commands.run("resume", { argument = choice.data.item_id })
-			end
-		end)
+		wraith.settings.define(name, { default = usual, given = given, description = about })
 	end
-
-	-- a page looks at only a few saved conversations, so an empty one says nothing until the scan is complete.
-	local function read(cursor)
-		wraith.sessions.list({ session = ctx.session.id, limit = 100, cursor = cursor }, function(result)
-			if not result.data.ok then
-				wraith.notify("agents: " .. result.data.error.message)
-				return
-			end
-
-			local page = result.data.result.page
-			for _, agent in ipairs(page.items) do
-				found[#found + 1] = agent
-			end
-
-			if page.complete or page.next == "" then
-				offer()
-			else
-				read(page.next)
-			end
-		end)
-	end
-
-	read(nil)
 end
 
--- start returns a tool callback that runs a conversation for the call, empty or as a copy of the caller.
-local function start(notice, fork)
+-- chosen reads the keys the user set. one that is no key or is taken gets its usual one, or none where that is taken too,
+-- and is told of.
+local function chosen()
+	local use, taken, wrongs = {}, {}, {}
+	for _, setting in ipairs(settings) do
+		local name, usual = setting[1], setting[2]
+		local key, wrong = usable(name, wraith.config.get("packages.agents." .. name))
+		if key and taken[keys.spoken(key)] then
+			wrong = ("packages.agents.%s is %s, the key of %s"):format(name, keys.spoken(key), taken[keys.spoken(key)])
+		end
+		if wrong then
+			key = not taken[usual] and usable(name, usual)
+			wrongs[#wrongs + 1] = wrong .. ": agents uses " .. (key and usual or "none")
+		end
+		if key then
+			taken[keys.spoken(key)] = name
+		end
+		use[name] = key
+	end
+	return use, table.concat(wrongs, " · ")
+end
+
+-- show opens one of the conversations.
+local function show(id)
+	wraith.commands.run("resume", { argument = id })
+end
+
+-- turn returns what a key does that goes through the conversation of the user and its agents, around the end.
+local function turn(by)
 	return function(ctx)
-		local arguments = ctx.data.arguments
-		wraith.conversations.run(ctx.invocation.id, {
-			prompt = tostring(arguments.prompt),
-			label = label(arguments.description),
-			notice = notice,
-			fork = fork,
+		local status = ctx.status
+		crew.of(status.conversation, function(problem)
+			if problem then
+				return wraith.notify("agents: " .. problem.message)
+			end
+			if #crew.children == 0 then
+				return wraith.notify("this conversation has started no agents")
+			end
+			local stops, at = { status.conversation }, 1
+			for index, agent in ipairs(crew.children) do
+				stops[#stops + 1] = agent.id
+				if agent.id == status.session then
+					at = index + 1
+				end
+			end
+			show(stops[(at - 1 + by) % #stops + 1])
+		end)
+	end
+end
+
+-- publish says how many agents there are and which one is on screen, for whatever draws the status.
+local function publish(status)
+	local agents = crew.list(status.session)
+	local working, asking, place = 0, 0, nil
+	for index, agent in ipairs(agents) do
+		working = working + (agent.state == "working" and 1 or 0)
+		asking = asking + (agent.state == "asks you" and 1 or 0)
+		place = place or agent.on_screen and index
+	end
+	if #agents == 0 then
+		wraith.status.clear("agents")
+	else
+		local text = "agents " .. working .. "/" .. #agents
+		wraith.status.set("agents", {
+			text = asking > 0 and text .. " ◆" .. asking or text,
+			data = { all = #agents, working = working, asking = asking },
 		})
 	end
+	if place then
+		wraith.status.set("place", { text = "agent " .. place .. "/" .. #agents, header = "second" })
+	else
+		wraith.status.clear("place")
+	end
 end
 
--- task is the argument schema agent and fork share.
-local function task(prompt)
-	return {
-		type = "object",
-		properties = {
-			description = {
-				type = "string",
-				maxLength = 40,
-				description = "three to five words naming the task; it becomes the name you and the user call it by",
-			},
-			prompt = { type = "string", description = prompt },
-		},
-		required = { "description", "prompt" },
-		additionalProperties = false,
-	}
+-- speaks_up tells an agent once that the user writes to it now.
+local function speaks_up(ctx)
+	local call = ctx.invocation.id
+	if not ctx.data.direct then
+		return wraith.invocation.finish(call, {})
+	end
+	wraith.sessions.get(
+		{ id = ctx.data.session },
+		crew.answered(function(saved)
+			local ours = saved and (not saved.run or saved.run.by == "agents")
+			local notice =
+				{ text = speaks, shown = "you opened this conversation: from here on the agent answers you directly" }
+			notice.key = "speaks"
+			wraith.invocation.finish(call, { notices = ours and { notice } or {} })
+		end)
+	)
 end
 
--- setup registers the three model tools, the page of agents and the key that opens it.
--- starting or steering an agent is not a decision to approve: every command it asks for still is.
--- an older wraith does not report what its agents are doing, so it keeps the plain list.
+-- setup gives the assistant its agents, and the user the page of them and the keys that go through them.
 function M.setup(options)
-	assert(wraith.capabilities.conversations, "agents needs a wraith that can run conversations beside the screen")
 	options = options or {}
-	for name in pairs(options) do
-		assert(name == "key" or name == "page", "unknown agents option: " .. tostring(name))
+	local able = wraith.capabilities
+	assert(
+		able.conversations_create and able.conversations_tell and able.requests_before and able.package_settings,
+		"agents needs a newer wraith"
+	)
+
+	define(options)
+	local use, wrong = chosen()
+	if wrong ~= "" then
+		wraith.schedule(function()
+			wraith.notify(wrong)
+		end)
 	end
-	local key = options.key == nil and "<A-a>" or options.key
-	assert(key == false or type(key) == "string" and #key > 0 and #key <= 128, "agents key is a key sequence or false")
-
-	local unasked = wraith.capabilities.tool_approval_none and "none" or nil
-
-	wraith.tools.register("agent", {
-		description = agent_description,
-		background = true,
-		approval = unasked,
-		parameters = task("the task, complete enough to act on alone"),
-		run = start(agent_notice, false),
-	})
-
-	wraith.tools.register("fork", {
-		description = fork_description,
-		background = true,
-		approval = unasked,
-		parameters = task("what the fork should do"),
-		run = start(fork_notice, true),
-	})
-
-	wraith.tools.register("send_message", {
-		description = message_description,
-		background = true,
-		approval = unasked,
-		parameters = {
-			type = "object",
-			properties = {
-				to = {
-					type = "string",
-					minLength = 1,
-					maxLength = 64,
-					description = "its name, as the receipt and the report give it",
-				},
-				message = { type = "string" },
-				interrupt = {
-					type = "boolean",
-					description = "end what a working one is doing and give it this message at once",
-				},
-			},
-			required = { "to", "message" },
-			additionalProperties = false,
-		},
-		run = function(ctx)
-			local arguments = ctx.data.arguments
-			wraith.conversations.run(ctx.invocation.id, {
-				prompt = tostring(arguments.message),
-				resume = tostring(arguments.to),
-				interrupt = arguments.interrupt == true or nil,
-			})
-		end,
-	})
-
-	if not (wraith.capabilities.status and wraith.capabilities.conversation_stop and wraith.capabilities.windows) then
-		wraith.commands.create("agents", list, "list the agents and forks this conversation started")
-		return
-	end
+	require("wraith.agents.tools").setup()
+	wraith.requests.before("agents", speaks_up)
 
 	local page = require("wraith.agents.page").new(options.page)
-	wraith.commands.create("agents", page.toggle, "open the page of agents: see them, go into one, stop one")
-	if key then
-		for _, mode in ipairs({ "prompt.insert", "prompt.normal", "chat.normal", "buffer.normal" }) do
-			wraith.keymap.set(mode, key, page.toggle, "open or close the page of agents")
+	wraith.events.on("conversations_changed", function(ctx)
+		local status = ctx.status
+		crew.hear(ctx, report.opened, function()
+			publish(status)
+			page.changed(status)
+		end)
+		report.rested(ctx.data.rested)
+	end)
+	wraith.events.on("session_changed", function(ctx)
+		if crew.root == ctx.status.conversation then
+			publish(ctx.status)
+		end
+	end)
+
+	wraith.commands.create("agents", function(ctx)
+		if (ctx.argument or "") == "" then
+			return page.toggle(ctx)
+		end
+		crew.of(ctx.status.conversation, function(problem)
+			local agent, unknown = crew.find(ctx.argument)
+			if problem or not agent then
+				return wraith.notify(problem and problem.message or unknown)
+			end
+			show(agent.id)
+		end)
+	end, "open the page of agents, or go to one by its name", { leader = "a", arguments = "optional" })
+
+	local does = {
+		key = { modes = page_modes, run = page.toggle, about = "open or close the page of agents" },
+		next_key = { modes = everywhere, run = turn(1), about = "go to the next agent" },
+		previous_key = { modes = everywhere, run = turn(-1), about = "go to the agent before" },
+	}
+	-- map gives a key what it does wherever the user has not mapped it to something else.
+	local function map(name)
+		local act = does[name]
+		for _, mode in ipairs(use[name] and act.modes or {}) do
+			wraith.keymap.set(mode, use[name], act.run, act.about, { default = true })
+		end
+	end
+	for name in pairs(does) do
+		map(name)
+	end
+	wraith.events.on("config_changed", function(ctx)
+		if not table.concat(ctx.data.changed, "\n"):find("packages.agents.", 1, true) then
+			return
+		end
+		local now, taken = chosen()
+		local changed = {}
+		for name, key in pairs(now) do
+			if key ~= use[name] then
+				changed[#changed + 1] = name
+				for _, mode in ipairs(use[name] and does[name].modes or {}) do
+					wraith.keymap.release(mode, use[name])
+				end
+				use[name] = key
+			end
+		end
+		for _, name in ipairs(changed) do
+			map(name)
+		end
+		if taken ~= "" then
+			wraith.notify(taken)
+		end
+	end)
+	for key, by in pairs({ gt = 1, gT = -1 }) do
+		local go = turn(by)
+		for _, mode in ipairs(chat) do
+			wraith.keymap.set(mode, key, function(ctx)
+				if ctx.input.mode:find("^chat%.") then
+					go(ctx)
+				end
+			end, by == 1 and "go to the next agent" or "go to the agent before", { default = true })
 		end
 	end
 end
