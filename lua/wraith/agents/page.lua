@@ -204,7 +204,7 @@ function M.new(options)
 				else
 					report.stopping(row.id, "user")
 					wraith.conversations.stop(
-						{ session = row.id },
+						{ session = row.id, asked = true },
 						crew.answered(function(_, problem)
 							wraith.notify(problem and problem.message or "stopping " .. row.name)
 						end)

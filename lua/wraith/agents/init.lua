@@ -155,7 +155,11 @@ function M.setup(options)
 	options = options or {}
 	local able = wraith.capabilities
 	assert(
-		able.conversations_create and able.conversations_tell and able.requests_before and able.package_settings,
+		able.conversations_create
+			and able.conversations_tell
+			and able.requests_before
+			and able.package_settings
+			and able.stop_asked,
 		"agents needs a newer wraith"
 	)
 
