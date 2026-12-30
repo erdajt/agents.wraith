@@ -88,6 +88,6 @@ format lua with [stylua](https://github.com/JohnnyMorganz/StyLua) 2.6.0 using th
 stylua --check --verify lua
 ```
 
-wraith's integration tests drive the pinned commit of this package through the host: a brief and a fork with their reports, messages, steps and stops, leaving a conversation and coming back, a reload, an agent that was cut off, and the page with its keys.
+wraith's integration tests drive the pinned commit of this package through the host: a brief and a fork with their reports, messages, steps and stops, leaving a conversation and coming back, a reload, an agent that was cut off, and the page with its keys. set `WRAITH_AGENTS_SOURCE` to a checkout and run `go test ./internal/ui` in wraith's repository to test that instead of the pinned commit.
 
 licensed under [gnu gpl v3](LICENSE).
