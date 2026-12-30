@@ -205,8 +205,15 @@ function M.new(options)
 					report.stopping(row.id, "user")
 					wraith.conversations.stop(
 						{ session = row.id, asked = true },
-						crew.answered(function(_, problem)
-							wraith.notify(problem and problem.message or "stopping " .. row.name)
+						crew.answered(function(stopped, problem)
+							if problem or stopped.status == "resting" then
+								report.stopping(row.id, nil)
+							end
+							wraith.notify(
+								problem and problem.message
+									or stopped.status == "resting" and row.name .. " is at rest"
+									or "stopping " .. row.name
+							)
 						end)
 					)
 				end
@@ -218,9 +225,16 @@ function M.new(options)
 				api.close()
 			end,
 		}
+		local about = {
+			open = "open the conversation of an agent",
+			stop = "stop an agent",
+			refresh = "draw the agents again",
+			close = "close the page",
+		}
+		wraith.buffers.set_keymap(buffer, "buffer.normal", "<Esc>", actions.close, about.close)
 		for action, key in pairs(keys) do
 			if key then
-				wraith.buffers.set_keymap(buffer, "buffer.normal", key, actions[action], action .. " an agent")
+				wraith.buffers.set_keymap(buffer, "buffer.normal", key, actions[action], about[action])
 			end
 		end
 	end

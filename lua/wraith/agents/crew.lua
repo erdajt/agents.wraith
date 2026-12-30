@@ -96,7 +96,7 @@ end
 
 -- find returns the agent of that name or id, or why there is none. the first characters of an id are enough.
 function M.find(name)
-	name = name:gsub("^%s+", ""):gsub("%s+$", "")
+	name = name:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
 	local begins, names = {}, {}
 	for _, agent in ipairs(M.children) do
 		if same(agent.name, name) or agent.id == name then

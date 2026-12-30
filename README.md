@@ -23,8 +23,8 @@ starting or steering an agent opens no approval dialog; every command an agent a
 | `j` `k` | move |
 | enter | put the agent under the cursor on screen, where what you send goes to it; on `your conversation`, go back |
 | `x` | stop the agent under the cursor |
-| `r` | read the agents again |
-| `q` or `alt+a` | close the page |
+| `r` | draw the list again |
+| `q`, `esc` or `alt+a` | close the page |
 
 `alt+l` and `alt+h` go forward and back through your conversation and its agents without the page, and so do `gt` and `gT` in the conversation. the first time you write to an agent it is told that you are the one writing now.
 
@@ -78,7 +78,7 @@ require("shroud").setup({
 })
 ```
 
-requires wraith host api 2 with the capabilities `conversations_create`, `conversations_tell`, `requests_before` and `package_settings`. an older wraith says that the package needs a newer one. the package has to be loaded under the name `agents`, which Shroud does.
+requires wraith host api 2 with the capabilities `conversations_create`, `conversations_tell`, `requests_before`, `stop_asked` and `package_settings`. an older wraith says that the package needs a newer one. the package has to be loaded under the name `agents`, which Shroud does.
 
 ## development
 
