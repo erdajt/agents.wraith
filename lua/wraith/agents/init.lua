@@ -194,9 +194,11 @@ function M.setup(options)
 		end)
 	end)
 	wraith.events.on("session_changed", function(ctx)
-		if crew.root == ctx.status.conversation then
-			publish(ctx.status)
-		end
+		wraith.schedule(function()
+			if crew.root == ctx.status.conversation then
+				publish(ctx.status)
+			end
+		end)
 	end)
 
 	wraith.commands.create("agents", function(ctx)
@@ -228,26 +230,28 @@ function M.setup(options)
 		map(name)
 	end
 	wraith.events.on("config_changed", function(ctx)
-		if not table.concat(ctx.data.changed, "\n"):find("packages.agents.", 1, true) then
-			return
-		end
-		local now, taken = chosen()
-		local changed = {}
-		for name, key in pairs(now) do
-			if key ~= use[name] then
-				changed[#changed + 1] = name
-				for _, mode in ipairs(use[name] and does[name].modes or {}) do
-					wraith.keymap.release(mode, use[name])
-				end
-				use[name] = key
+		wraith.schedule(function()
+			if not table.concat(ctx.data.changed, "\n"):find("packages.agents.", 1, true) then
+				return
 			end
-		end
-		for _, name in ipairs(changed) do
-			map(name)
-		end
-		if taken ~= "" then
-			wraith.notify(taken)
-		end
+			local now, taken = chosen()
+			local changed = {}
+			for name, key in pairs(now) do
+				if key ~= use[name] then
+					changed[#changed + 1] = name
+					for _, mode in ipairs(use[name] and does[name].modes or {}) do
+						wraith.keymap.release(mode, use[name])
+					end
+					use[name] = key
+				end
+			end
+			for _, name in ipairs(changed) do
+				map(name)
+			end
+			if taken ~= "" then
+				wraith.notify(taken)
+			end
+		end)
 	end)
 	for key, by in pairs({ gt = 1, gT = -1 }) do
 		local go = turn(by)
