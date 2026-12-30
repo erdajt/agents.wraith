@@ -68,6 +68,15 @@ local function answer(id, count, done, tries)
 	)
 end
 
+-- lasted is how long an agent was at work, for the user.
+local function lasted(ms)
+	local seconds = math.floor((ms or 0) / 1000 + 0.5)
+	if seconds < 60 then
+		return seconds > 0 and " · " .. seconds .. "s" or ""
+	end
+	return (" · %dm%02ds"):format(math.floor(seconds / 60), seconds % 60)
+end
+
 -- settle reports one end: what the agent said, or why it said nothing. only a stop the assistant asked for itself does
 -- not wake it.
 local function settle(root, name, work, by)
@@ -82,7 +91,12 @@ local function settle(root, name, work, by)
 	end
 
 	local function send(text)
-		local message = { key = work.run, wake = not stopped or by ~= "assistant", text = head, shown = head }
+		local message = {
+			key = work.run,
+			wake = not stopped or by ~= "assistant",
+			text = head,
+			shown = head .. lasted(work.elapsed_ms),
+		}
 		if text and text ~= "" then
 			if #text > 2048 then
 				message.text = head .. "; agent_steps reads all of it where it is cut here"
