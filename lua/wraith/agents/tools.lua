@@ -110,11 +110,11 @@ local function register(name, description, parameters, run)
 end
 
 -- start returns a handler that starts a conversation for the call, empty or as a copy of the caller.
-local function start(notice, copy)
+local function start(notice, shown, copy)
 	return function(arguments, done)
 		local name = crew.free(label(arguments.description))
 		wraith.conversations.create(
-			{ label = name, text = arguments.prompt, notice = { text = notice }, copy = copy },
+			{ label = name, text = arguments.prompt, notice = { text = notice, shown = shown }, copy = copy },
 			crew.answered(function(started, problem)
 				if problem then
 					return done(nil, problem.message)
@@ -154,8 +154,18 @@ end
 
 -- setup registers what the assistant starts, steers, reads and stops agents with.
 function M.setup()
-	register("agent", agent_description, task("the task, complete enough to act on alone"), start(agent_notice, false))
-	register("fork", fork_description, task("what the fork should do"), start(fork_notice, true))
+	register(
+		"agent",
+		agent_description,
+		task("the task, complete enough to act on alone"),
+		start(agent_notice, "an agent, started by the assistant of another conversation", false)
+	)
+	register(
+		"fork",
+		fork_description,
+		task("what the fork should do"),
+		start(fork_notice, "a fork, working on this task while the conversation goes on without it", true)
+	)
 	register(
 		"send_message",
 		message_description,
