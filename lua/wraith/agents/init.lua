@@ -170,13 +170,24 @@ function M.setup(options)
 	wraith.requests.before("agents", speaks_up)
 
 	local page = require("wraith.agents.page").new(options.page)
+	-- the news is kept and worked on in a callback of its own: what an observer that ran out of time began would be lost.
+	local news, rested = nil, {}
 	wraith.events.on("conversations_changed", function(ctx)
-		local status = ctx.status
-		crew.hear(ctx, report.opened, function()
-			publish(status)
-			page.changed(status)
+		news = ctx
+		for _, work in ipairs(ctx.data.rested or {}) do
+			rested[#rested + 1] = work
+		end
+		wraith.schedule(function()
+			local heard, ends = news, rested
+			news, rested = nil, {}
+			if heard then
+				crew.hear(heard, report.opened, function()
+					publish(heard.status)
+					page.changed(heard.status)
+				end)
+			end
+			report.rested(ends)
 		end)
-		report.rested(ctx.data.rested)
 	end)
 	wraith.events.on("session_changed", function(ctx)
 		if crew.root == ctx.status.conversation then
