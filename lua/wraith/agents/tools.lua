@@ -24,9 +24,8 @@ local fork_description = table.concat({
 }, " ")
 
 local message_description = table.concat({
-	"send a further prompt to an agent or fork you started, with its conversation intact.",
-	"a resting one resumes and reports again as a notification; a working one takes the message with its next step.",
-	"set interrupt to end what a working one is doing and give it this message instead.",
+	"send a further prompt to an agent or fork you started. a resting one resumes and reports again;",
+	"a working one takes it with its next step, or at once with interrupt, which ends what it is doing.",
 }, " ")
 
 local agent_notice = table.concat({
@@ -168,10 +167,7 @@ function M.setup()
 			properties = {
 				to = to,
 				message = { type = "string", minLength = 1 },
-				interrupt = {
-					type = "boolean",
-					description = "end what a working one is doing and give it this message at once",
-				},
+				interrupt = { type = "boolean" },
 			},
 			required = { "to", "message" },
 		},
@@ -193,9 +189,8 @@ function M.setup()
 	)
 	register(
 		"agent_steps",
-		"read what an agent or fork you started has done so far: one line for each step, newest last, or one step whole. "
-			.. "its report arrives by itself, so never read in a loop to wait. where its conversation was compacted, only "
-			.. "what is left of it can be read.",
+		"read what an agent or fork you started has done so far: a line for each step, newest last, or one step whole. "
+			.. "never read in a loop to wait: its report arrives by itself. of a compacted one only what is left can be read.",
 		{
 			properties = {
 				to = to,
