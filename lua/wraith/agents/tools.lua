@@ -4,19 +4,14 @@ local steps = require("wraith.agents.steps")
 
 local M = {}
 
-local reporting = table.concat({
-	"you get a receipt now and its report as a notification when it ends; do not wait for it or predict its result.",
-	"the user does not see the report, so relay what matters.",
-	"its name is the description you give it, and the receipt and the report say it.",
-	"send_message to that name continues or redirects it, agent_stop ends it,",
-	"and agent_steps reads what it has done so far when a decision depends on that.",
-}, " ")
-
 local agent_description = table.concat({
 	"start an agent: another conversation that works on a task in the background while you carry on.",
 	"it starts empty and knows only what you put in the prompt, so you choose its context:",
 	"state the goal, what you already ruled out, where to look and what to report back.",
-	reporting,
+	"you get a receipt now and its report as a notification when it ends; do not wait for it or predict its result.",
+	"the user does not see the report, so relay what matters.",
+	"send_message to its name continues or redirects it, agent_stop ends it,",
+	"and agent_steps reads what it has done so far when a decision depends on that.",
 	"use it for independent work you can run in parallel or that would fill this conversation with detail you do not need.",
 	"do the work yourself when it is a few steps or a lookup whose target you already know.",
 }, " ")
@@ -24,7 +19,7 @@ local agent_description = table.concat({
 local fork_description = table.concat({
 	"fork this conversation: a copy of it, with everything said so far, works on a task in the background while you carry on.",
 	"the prompt can be a short directive because the fork already knows what you know.",
-	reporting,
+	"it reports and is steered as an agent is.",
 	"use it when the task needs the context of this conversation; use agent when a written brief is enough.",
 }, " ")
 
