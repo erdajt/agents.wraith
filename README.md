@@ -30,7 +30,7 @@ starting or steering an agent opens no approval dialog; every command an agent a
 
 ## the keys and the page
 
-the keys are settings: `packages.agents.key`, `packages.agents.next_key` and `packages.agents.previous_key`, in `config.yaml`, in `/settings.packages` or with `/set`. an empty one leaves its key out. one that is no key, or that is the key of another of them already, is named in a notice, and the usual one holds, or none where that is taken too. a changed key holds at once. a key you mapped to something else stays yours. options hold at every start whatever the file says:
+the keys are settings: `packages.agents.key`, `packages.agents.next_key` and `packages.agents.previous_key`, in `config.yaml`, in `/settings` or with `/set`. an empty one leaves its key out. one that is no key, or that is the key of another of them already, is named in a notice, and the usual one holds, or none where that is taken too. a changed key holds at once. a key you mapped to something else stays yours. options hold at every start whatever the file says:
 
 ```lua
 require("shroud").setup({

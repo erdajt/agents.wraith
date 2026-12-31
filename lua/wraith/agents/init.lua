@@ -4,8 +4,8 @@ local report = require("wraith.agents.report")
 
 local M = {}
 
--- settings are the keys the user may change in config.yaml and /settings.packages, in the order they are given out; empty
--- for none.
+-- settings are the keys the user may change in config.yaml and /settings, in the order they are given out; empty for
+-- none.
 local settings = {
 	{ "key", "alt+a", "opens and closes the page of agents" },
 	{ "next_key", "alt+l", "goes to the next of your conversation and its agents" },
@@ -53,7 +53,13 @@ local function define(options)
 		if value == false then
 			given = ""
 		end
-		wraith.settings.define(name, { default = usual, given = given, description = about })
+		wraith.settings.define(name, {
+			default = usual,
+			given = given,
+			description = about,
+			-- an older wraith has no sections and lists the settings by package.
+			section = wraith.capabilities.settings_sections and "keys" or nil,
+		})
 	end
 end
 
